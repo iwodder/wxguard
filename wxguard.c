@@ -45,9 +45,15 @@ int main(int argc, char **argv)
 	}
 	/* .rodata is still writable here: open has parsed the object,
 	   load hasn't run the verifier yet. */
-	if (argc == 2)
+	if (argc == 2) {
 		strncpy(skel->rodata->target_comm, argv[1],
 			sizeof(skel->rodata->target_comm) - 1);
+
+		if (strlen(argv[1]) > COMM_LEN-1) {
+			fprintf(stderr, "WARN: name exceeded %d characters, ", COMM_LEN-1);
+			fprintf(stderr, "matching against: %s\n", skel->rodata->target_comm);
+		}
+	}
 
 	err = wxguard_bpf__load(skel);
 	if (err) {
@@ -68,7 +74,7 @@ int main(int argc, char **argv)
 
 	signal(SIGINT, on_sigint);
 	printf("auditing W+X requests%s%s; Ctrl-C to stop\n",
-	       argc == 2 ? ", denying them for " : "", argc == 2 ? argv[1] : "");
+	       argc == 2 ? ", denying them for " : "", argc == 2 ? skel->rodata->target_comm : "");
 	printf("%-8s %-7s %-6s %-16s %s\n", "HOOK", "PID", "UID", "COMM", "REQUEST");
 	while (!stop) {
 		err = ring_buffer__poll(rb, 100 /* ms */);
