@@ -5,6 +5,7 @@
 
 #define PROT_WRITE	0x2
 #define PROT_EXEC	0x4
+#define PROT_WX (PROT_WRITE | PROT_EXEC)
 #define EPERM		1
 
 char LICENSE[] SEC("license") = "Dual BSD/GPL";
@@ -24,6 +25,19 @@ static __always_inline bool is_target(const char *comm)
 
 static __always_inline int check(unsigned long prot, int hook)
 {
+	if ((prot & PROT_WX) != PROT_WX) return 0;
+
+	struct event *ev = bpf_ringbuf_reserve(&events, sizeof(*ev), 0);
+	if (!ev) return 0;
+
+	ev->pid = bpf_get_current_pid_tgid() >> 32;
+	ev->uid = bpf_get_current_uid_gid() & 0xFFFF;
+	bpf_get_current_comm(ev->comm, COMM_LEN);
+	ev->denied = false;
+	ev->hook = hook;
+	ev->prot = prot;
+
+	bpf_ringbuf_submit((void *) ev, 0);
 	return 0;
 }
 
