@@ -20,7 +20,15 @@ struct {
 
 static __always_inline bool is_target(const char *comm)
 {
-	return false;
+	if (target_comm[0] == '\0') return false;
+
+	for (int i = 0; i < COMM_LEN; i++) {
+		if (target_comm[i] != comm[i]) {
+			return false;
+		}
+	}
+
+	return true;
 }
 
 static __always_inline int check(unsigned long prot, int hook)
@@ -33,12 +41,14 @@ static __always_inline int check(unsigned long prot, int hook)
 	ev->pid = bpf_get_current_pid_tgid() >> 32;
 	ev->uid = bpf_get_current_uid_gid() & 0xFFFF;
 	bpf_get_current_comm(ev->comm, COMM_LEN);
-	ev->denied = false;
+	ev->denied = is_target(ev->comm);
 	ev->hook = hook;
 	ev->prot = prot;
 
+	int ret = ev->denied ? -EPERM : 0;
+
 	bpf_ringbuf_submit((void *) ev, 0);
-	return 0;
+	return ret;
 }
 
 SEC("lsm/file_mprotect")
