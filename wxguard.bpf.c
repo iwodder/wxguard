@@ -59,3 +59,14 @@ int BPF_PROG(wx_mprotect, struct vm_area_struct *vma, unsigned long reqprot,
 		return ret;
 	return check(prot, HOOK_MPROTECT);
 }
+
+SEC("lsm/mmap_file")
+int BPF_PROG(wx_mmap, struct file *file, unsigned long reqprot,
+		 unsigned long prot, unsigned long int flags, int ret)
+{
+
+	if (ret != 0)		/* an earlier BPF LSM program already denied */
+		return ret;
+
+	return check(prot, HOOK_MMAP);
+}
