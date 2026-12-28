@@ -7,4 +7,4 @@ RUN mkdir ${BUILD_DIR}
 
 WORKDIR ${BUILD_DIR}
 ENTRYPOINT ["make", "-f", "Makefile.bpf"]
-CMD ["minimal"]
+CMD ["all"]

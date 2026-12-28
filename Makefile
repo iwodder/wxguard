@@ -8,7 +8,7 @@ PODMAN_BASE_ARGS := --quiet
 PODMAN_BUILD_ARGS := $(PODMAN_BASE_ARGS) -f Containerfile -t $(IMAGE_NAME)
 PODMAN_RUN_ARGS := $(PODMAN_BASE_ARGS) --rm -v $(CURDIR):$(BUILD_DIR):z $(IMAGE_NAME)
 
-APPS := minimal
+APPS := wxguard
 
 clean:
 	@$(PODMAN) image rm --ignore $(IMAGE_NAME)
@@ -22,3 +22,7 @@ $(APPS): build-image
 
 run: $(APP)
 	sudo ./$(APP)
+
+test:
+	@$(CC) $(CFLAGS) wxtest.c -o wxtest
+	./wxtest
