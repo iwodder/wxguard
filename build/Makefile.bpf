@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: (LGPL-2.1 OR BSD-2-Clause)
-OUTPUT := .output
+CURRENT_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+include $(CURRENT_DIR)/common.mk
+
 CLANG ?= clang
 BPFTOOL ?= bpftool
 VMLINUX := $(OUTPUT)/vmlinux.h
 INCLUDES := -I$(OUTPUT) -I$(dir $(VMLINUX))
 CFLAGS := -g -Wall
 ALL_LDFLAGS := $(LDFLAGS) -lbpf
-
-APPS = wxguard
 
 # Get Clang's default includes on this system. We'll explicitly add these dirs
 # to the includes list when compiling with `-target bpf` because otherwise some
@@ -19,18 +19,6 @@ APPS = wxguard
 # build would have failed anyways.
 CLANG_BPF_SYS_INCLUDES ?= $(shell $(CLANG) -v -E - </dev/null 2>&1 \
 	| sed -n '/<...> search starts here:/,/End of search list./{ s| \(/.*\)|-idirafter \1|p }')
-
-ifeq ($(V),1)
-	Q =
-	msg =
-else
-	Q = @
-	msg = @printf '  %-8s %s%s\n'					\
-		      "$(1)"						\
-		      "$(patsubst $(abspath $(OUTPUT))/%,%,$(2))"	\
-		      "$(if $(3), $(3))";
-	MAKEFLAGS += --no-print-directory
-endif
 
 define allow-override
   $(if $(or $(findstring environment,$(origin $(1))),\
@@ -44,12 +32,7 @@ $(call allow-override,LD,$(CROSS_COMPILE)ld)
 .PHONY: all
 all: $(APPS)
 
-.PHONY: clean
-clean:
-	$(call msg,CLEAN)
-	$(Q)rm -rf $(OUTPUT) $(APPS)
-
-$(OUTPUT):
+$(OUTPUT) $(BIN):
 	$(call msg,MKDIR,$@)
 	$(Q)mkdir -p $@
 
@@ -79,9 +62,9 @@ $(OUTPUT)/%.o: %.c | $(OUTPUT)
 	$(Q)$(CC) $(CFLAGS) $(INCLUDES) -MMD -MP -c $(filter %.c,$^) -o $@
 
 # Build application binary
-$(APPS): %: $(OUTPUT)/%.o | $(OUTPUT)
+$(APPS): %: $(OUTPUT)/%.o | $(OUTPUT) $(BIN)
 	$(call msg,BINARY,$@)
-	$(Q)$(CC) $(CFLAGS) $^ $(ALL_LDFLAGS) -lelf -lz -o $@
+	$(Q)$(CC) $(CFLAGS) $^ $(ALL_LDFLAGS) -lelf -lz -o $(BIN)/$@
 
 # Compiler-generated header dependencies (-MMD).
 -include $(wildcard $(OUTPUT)/*.d)

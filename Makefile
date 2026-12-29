@@ -1,3 +1,6 @@
+CURRENT_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+include $(CURRENT_DIR)build/common.mk
+
 .PHONY: clean build-image build run
 
 IMAGE_NAME := bpf-builder:latest
@@ -11,18 +14,21 @@ PODMAN_RUN_ARGS := $(PODMAN_BASE_ARGS) --rm -v $(CURDIR):$(BUILD_DIR):z $(IMAGE_
 APPS := wxguard
 
 clean:
-	@$(PODMAN) image rm --ignore $(IMAGE_NAME)
-	@$(MAKE) -f Makefile.bpf clean
+	$(call msg,CLEAN)
+	$(Q)$(PODMAN) image rm --ignore $(IMAGE_NAME)
+	$(Q)rm -rf $(OUTPUT) $(BIN)
 
 build-image:
-	@$(PODMAN) build $(PODMAN_BUILD_ARGS) . > /dev/null
+	$(call msg,BUILD_IMAGE)
+	$(Q)$(PODMAN) build $(PODMAN_BUILD_ARGS) . > /dev/null
 
 $(APPS): build-image
-	@$(PODMAN) run $(PODMAN_RUN_ARGS) $@
+	$(call msg,COMPILE,$@)
+	$(Q)$(PODMAN) run $(PODMAN_RUN_ARGS) $@
 
 run: $(APP)
-	sudo ./$(APP)
+	sudo ./$(BIN)/$(APP)
 
 test:
-	@$(CC) $(CFLAGS) wxtest.c -o wxtest
-	./wxtest
+	@$(CC) $(CFLAGS) wxtest.c -o $(BIN)/wxtest
+	./$(BIN)/wxtest
